@@ -38,8 +38,10 @@ def run_repl(monkeypatch, *lines):
     cli.repl(cli.build_parser(), object(), object())
 
 
-def test_help_builds_no_clients():
-    assert cli.main(["--help"]) == 0
+@pytest.mark.parametrize("argv", [["--help"], ["secret", "set", "--help"]])
+def test_help_builds_no_clients(capsys, argv):
+    assert cli.main(argv) == 0
+    assert "secret" in capsys.readouterr().out
 
 
 def test_set_google_key_describes_the_key_without_printing_it(
@@ -80,6 +82,32 @@ def test_cr_token_on_the_command_line_is_refused_without_echoing_it(keychain, ca
     assert captured.err.startswith("Error: Do not put the token on the command line")
     assert "abc.def.ghi" not in captured.out + captured.err
     assert keychain == {}
+
+
+MISTYPED = [
+    ["set", "google-key", '"private_key":', "FAKE"],
+    ["set", "cr-token=FAKE"],
+    ["set", "cr-token", "--token=FAKE"],
+    ["set", "FAKE"],
+]
+
+
+@pytest.mark.parametrize("argv", MISTYPED)
+def test_mistyped_command_does_not_print_its_arguments(keychain, capsys, argv):
+    assert cli.main(["secret", *argv]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.startswith("Error: Use one of: secret status")
+    assert captured.err.count("\n") == 1
+    assert "FAKE" not in captured.out + captured.err
+    assert keychain == {}
+
+
+@pytest.mark.parametrize("argv", MISTYPED)
+def test_mistyped_command_in_the_repl_does_not_print_its_arguments(monkeypatch, capsys, argv):
+    run_repl(monkeypatch, " ".join(["secret", *argv]))
+    captured = capsys.readouterr()
+    assert captured.err.startswith("Error: Use one of: secret status")
+    assert "FAKE" not in captured.out + captured.err
 
 
 @pytest.mark.parametrize("cancel", [KeyboardInterrupt, EOFError])

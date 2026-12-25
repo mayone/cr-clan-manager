@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import sys
 from collections.abc import Sequence
 
@@ -87,7 +89,7 @@ def run_once(
     cr: CRAPI,
     sheet: Sheet,
 ) -> Status:
-    ns = parser.parse_args(argv)
+    ns = _parse_args(parser, argv)
     return ns.func(ns, cr, sheet)
 
 
@@ -117,7 +119,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             repl(parser, CRAPI(), Sheet())
             return 0
 
-        ns = parser.parse_args(argv)
+        ns = _parse_args(parser, argv)
         cr, sheet = (None, None) if ns.cmd == "secret" else (CRAPI(), Sheet())
         status = ns.func(ns, cr, sheet)
     except SystemExit as exc:
@@ -127,6 +129,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         _print_error(err)
         return 1
     return 0 if status == Status.OK else 1
+
+
+def _parse_args(parser: argparse.ArgumentParser, argv: Sequence[str]) -> argparse.Namespace:
+    if not argv or argv[0] != "secret":
+        return parser.parse_args(argv)
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            return parser.parse_args(argv)
+    except SystemExit as exc:
+        if exc.code == 0:
+            raise
+        raise SecretError(
+            "Use one of: secret status, secret set google-key <json file>, secret set cr-token"
+        ) from None
 
 
 def _print_error(err: Exception) -> None:
