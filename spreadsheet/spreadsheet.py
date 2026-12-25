@@ -7,9 +7,10 @@ from typing import Any
 import pygsheets
 from tqdm import tqdm
 
-from config import config
+import credentials
 from constants import NAME_MAX_LENGTH, ROLE_VALUE
 from crapi import crapi
+from credentials import Secret
 from exceptions import SheetError
 from utils import alignment, datetime_wrapper
 
@@ -55,8 +56,12 @@ class Sheet:
         index : int
             Index of worksheet in spreadsheet (starts from 0).
         """
+        key = credentials.load(Secret.GOOGLE_KEY)
+        if key is None:
+            return None
+
         try:
-            client = pygsheets.authorize(service_file=config.CLIENT_SECRET_PATH)
+            client = pygsheets.authorize(service_account_json=key)
         except Exception:
             return None
 
@@ -72,9 +77,11 @@ class Sheet:
     def __check_sheet(self) -> Any:
         if self.__sheet is not None:
             return self.__sheet
+        if credentials.load(Secret.GOOGLE_KEY) is None:
+            raise SheetError("No Google key. Run: python main.py secret set google-key <json file>")
         raise SheetError(
-            "Sheet not available. Please follow instructions in README "
-            'to generate "client_secret.json" file'
+            "Cannot open the sheet. Check the network, and share the sheet with the account "
+            "that `python main.py secret status` shows"
         )
 
     def __set_frozen_cols(self, num_cols: int) -> None:
