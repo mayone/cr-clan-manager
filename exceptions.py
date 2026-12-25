@@ -19,3 +19,7 @@ class APIError(Exception):
 
 class SheetError(Exception):
     """Raised when a Google Sheets operation fails."""
+
+
+class SecretError(Exception):
+    pass
