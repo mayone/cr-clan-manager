@@ -80,6 +80,7 @@ def test_repl_opens_the_sheet_once_the_problem_is_solved(keychain, authorize, mo
         yield "update racelog"
         google.open.side_effect = None
         yield "update racelog"
+        yield "update racelog"
         yield "quit"
 
     lines = typed()

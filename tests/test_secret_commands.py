@@ -131,6 +131,14 @@ def test_status_names_the_command_for_each_missing_secret(capsys):
     assert "python main.py secret set cr-token" in out
 
 
+def test_status_does_not_mix_up_the_two_secrets(keychain, capsys):
+    keychain[CR_TOKEN] = TOKEN
+    assert cli.main(["secret", "status"]) == 0
+    google_key_line, cr_token_line = capsys.readouterr().out.splitlines()
+    assert google_key_line.startswith("google-key: missing")
+    assert cr_token_line == "cr-token: saved"
+
+
 def test_status_describes_saved_secrets_without_printing_them(
     keychain, google_key, key_file, capsys
 ):
@@ -187,6 +195,13 @@ def test_repl_expands_the_home_directory_and_asks_for_a_restart(
     run_repl(monkeypatch, "secret set google-key ~/key.json")
     assert GOOGLE_KEY in keychain
     assert "Restart" in capsys.readouterr().out
+
+
+def test_repl_asks_for_a_restart_after_a_new_token(keychain, monkeypatch, capsys):
+    pipe(monkeypatch, TOKEN)
+    run_repl(monkeypatch, "secret set cr-token")
+    assert keychain == {CR_TOKEN: TOKEN}
+    assert "Restart to use it" in capsys.readouterr().out
 
 
 def test_repl_survives_a_bad_key_file(monkeypatch, capsys):
