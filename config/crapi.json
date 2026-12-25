@@ -1,5 +1,5 @@
 {
-  "api_uri": "https://api.clashroyale.com",
-  "dev_uri": "https://developer.clashroyale.com/api",
+  "api_uri": "https://proxy.royaleapi.dev",
+  "token_ip": "45.79.218.79",
   "version": "v1"
 }

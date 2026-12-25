@@ -25,11 +25,6 @@ class API:
         headers = {"Authorization": f"Bearer {self.__jwt}"}
         self.__session.headers.update(headers)
 
-    def get_external_ip(self) -> str:
-        req = "https://ipecho.net/plain"
-        resp = requests.get(req, timeout=REQUEST_TIMEOUT)
-        return resp.text
-
     @staticmethod
     def _parse_response(resp: requests.Response) -> dict[str, Any]:
         status = resp.status_code
@@ -45,19 +40,4 @@ class API:
 
     def GET(self, query: str) -> dict[str, Any]:
         resp = self.__session.get(self.__base_url + query, timeout=REQUEST_TIMEOUT)
-        return self._parse_response(resp)
-
-    def POST(self, query: str, data: str | dict | None = None) -> dict[str, Any]:
-        req = self.__base_url + query
-
-        if isinstance(data, dict):
-            resp = self.__session.post(req, json=data, timeout=REQUEST_TIMEOUT)
-        else:
-            resp = self.__session.post(
-                req,
-                data=data,
-                headers={"Content-Type": "application/json"},
-                timeout=REQUEST_TIMEOUT,
-            )
-
         return self._parse_response(resp)

@@ -20,9 +20,18 @@ Secrets are saved in the macOS Keychain, not in files. Run the commands below in
 
 6. Share the Google Sheet with the account that the command prints, as an editor
 
-### [Clash Royale API](https://developer.clashroyale.com/#/)
+### [Clash Royale API](https://developer.clashroyale.com/)
 
-- Generate key and fill `token` into `config/crapi.json`
+Requests go through the [RoyaleAPI proxy](https://github.com/RoyaleAPI/cr-api-docs/blob/master/docs/proxy.md), so the token keeps working when your IP address changes.
+
+1. Create a token that allows the IP address `45.79.218.79`
+2. Copy the token and save it
+
+   ```sh
+   pbpaste | python main.py secret set cr-token
+   ```
+
+3. Copy `.env.example` to `.env` and fill in `CR_CLAN_TAG`
 
 ---
 
