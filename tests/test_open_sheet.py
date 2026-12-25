@@ -23,15 +23,15 @@ def authorize(monkeypatch):
 
 def test_sheet_opens_with_the_key_from_the_keychain(keychain, authorize):
     keychain[GOOGLE_KEY] = '{"k": 1}'
-    Sheet()
+    with pytest.raises(SheetError):
+        Sheet().update_members()
     authorize.assert_called_once_with(service_account_json='{"k": 1}')
 
 
 def test_without_a_key_google_is_not_contacted(authorize):
-    sheet = Sheet()
-    authorize.assert_not_called()
     with pytest.raises(SheetError, match="python main.py secret set google-key"):
-        sheet.update_members()
+        Sheet().update_members()
+    authorize.assert_not_called()
 
 
 def test_update_without_a_key_is_a_one_line_error(capsys):
@@ -60,7 +60,34 @@ def test_update_with_denied_keychain_access_does_not_ask_for_a_new_key(monkeypat
     assert capsys.readouterr().err.startswith("Error: Cannot access the Keychain")
 
 
-def test_show_works_without_a_google_key(capsys):
+def test_show_does_not_need_the_google_key(monkeypatch, capsys):
+    def deny(*_):
+        raise keyring.errors.KeyringLocked("denied")
+
+    monkeypatch.setattr("keyring.get_password", deny)
     cli.CRAPI.return_value.get_members.return_value = []
     assert cli.main(["show", "members"]) == 0
     assert "沒有可顯示的成員" in capsys.readouterr().out
+
+
+def test_repl_opens_the_sheet_once_the_problem_is_solved(keychain, authorize, monkeypatch, capsys):
+    google = authorize.return_value
+    spreadsheet.crapi.CRAPI.return_value.get_racelog.return_value = None
+
+    def typed():
+        yield "update racelog"
+        keychain[GOOGLE_KEY] = "{}"
+        yield "update racelog"
+        google.open.side_effect = None
+        yield "update racelog"
+        yield "quit"
+
+    lines = typed()
+    monkeypatch.setattr("builtins.input", lambda *_: next(lines))
+    cli.repl(cli.build_parser(), cli.CRAPI(), Sheet())
+    errors = capsys.readouterr().err.splitlines()
+    assert [error.split(".")[0] for error in errors] == [
+        "Error: No Google key",
+        "Error: Cannot open the sheet",
+    ]
+    google.open.return_value.worksheet.assert_called_once_with("index", 0)

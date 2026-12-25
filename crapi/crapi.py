@@ -46,7 +46,8 @@ class CRAPI(metaclass=singleton.Singleton):
             if e.status_code == 403:
                 print(
                     "Check the token with `python main.py secret status`. "
-                    f"It must allow the IP address {self.__token_ip}"
+                    f"It must allow the IP address {self.__token_ip}. "
+                    "Restart after you save a new token"
                 )
         return None
 

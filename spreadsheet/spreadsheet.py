@@ -45,7 +45,8 @@ RECORD_NOTE_GENRES = {WAR_NOTE_PREFIX: RecordGenre.WAR, DONATE_NOTE_PREFIX: Reco
 
 class Sheet:
     def __init__(self, index: int = 0) -> None:
-        self.__sheet = self.__open_sheet(index)
+        self.__index = index
+        self.__sheet: Any = None
         self.__crapi = crapi.CRAPI()
 
     def __open_sheet(self, index: int) -> Any:
@@ -58,31 +59,22 @@ class Sheet:
         """
         key = credentials.load(Secret.GOOGLE_KEY)
         if key is None:
-            return None
+            raise SheetError("No Google key. Run: python main.py secret set google-key <json file>")
 
         try:
             client = pygsheets.authorize(service_account_json=key)
-        except Exception:
-            return None
-
-        # Open a worksheet from spreadsheet
-        try:
             spreadsheet = client.open("[皇室戰爭] 部落統計")
-            sheet = spreadsheet.worksheet("index", index)
-        except Exception:
-            return None
-
-        return sheet
+            return spreadsheet.worksheet("index", index)
+        except Exception as err:
+            raise SheetError(
+                "Cannot open the sheet. Check the network, and share the sheet with the account "
+                "that `python main.py secret status` shows"
+            ) from err
 
     def __check_sheet(self) -> Any:
-        if self.__sheet is not None:
-            return self.__sheet
-        if credentials.load(Secret.GOOGLE_KEY) is None:
-            raise SheetError("No Google key. Run: python main.py secret set google-key <json file>")
-        raise SheetError(
-            "Cannot open the sheet. Check the network, and share the sheet with the account "
-            "that `python main.py secret status` shows"
-        )
+        if self.__sheet is None:
+            self.__sheet = self.__open_sheet(self.__index)
+        return self.__sheet
 
     def __set_frozen_cols(self, num_cols: int) -> None:
         sheet = self.__check_sheet()

@@ -60,6 +60,7 @@ def test_403_is_not_retried_and_says_what_to_check(cr, answer, capsys):
     out = capsys.readouterr().out
     assert "python main.py secret status" in out
     assert "45.79.218.79" in out
+    assert "Restart" in out
     assert "abc.def.ghi" not in out
 
 
