@@ -7,9 +7,10 @@ from typing import Any
 import pygsheets
 from tqdm import tqdm
 
-from config import config
+import credentials
 from constants import NAME_MAX_LENGTH, ROLE_VALUE
 from crapi import crapi
+from credentials import Secret
 from exceptions import SheetError
 from utils import alignment, datetime_wrapper
 
@@ -44,7 +45,8 @@ RECORD_NOTE_GENRES = {WAR_NOTE_PREFIX: RecordGenre.WAR, DONATE_NOTE_PREFIX: Reco
 
 class Sheet:
     def __init__(self, index: int = 0) -> None:
-        self.__sheet = self.__open_sheet(index)
+        self.__index = index
+        self.__sheet: Any = None
         self.__crapi = crapi.CRAPI()
 
     def __open_sheet(self, index: int) -> Any:
@@ -55,27 +57,24 @@ class Sheet:
         index : int
             Index of worksheet in spreadsheet (starts from 0).
         """
-        try:
-            client = pygsheets.authorize(service_file=config.CLIENT_SECRET_PATH)
-        except Exception:
-            return None
+        key = credentials.load(Secret.GOOGLE_KEY)
+        if key is None:
+            raise SheetError("No Google key. Run: python main.py secret set google-key <json file>")
 
-        # Open a worksheet from spreadsheet
         try:
+            client = pygsheets.authorize(service_account_json=key)
             spreadsheet = client.open("[皇室戰爭] 部落統計")
-            sheet = spreadsheet.worksheet("index", index)
-        except Exception:
-            return None
-
-        return sheet
+            return spreadsheet.worksheet("index", index)
+        except Exception as err:
+            raise SheetError(
+                "Cannot open the sheet. Check the network, and share the sheet with the account "
+                "that `python main.py secret status` shows"
+            ) from err
 
     def __check_sheet(self) -> Any:
-        if self.__sheet is not None:
-            return self.__sheet
-        raise SheetError(
-            "Sheet not available. Please follow instructions in README "
-            'to generate "client_secret.json" file'
-        )
+        if self.__sheet is None:
+            self.__sheet = self.__open_sheet(self.__index)
+        return self.__sheet
 
     def __set_frozen_cols(self, num_cols: int) -> None:
         sheet = self.__check_sheet()

@@ -123,6 +123,8 @@ celerybeat.pid
 
 # Environments
 .env
+client_secret*.json
+clash-royale-statistics-*.json
 .venv
 env/
 venv/
