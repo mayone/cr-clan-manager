@@ -7,6 +7,7 @@ from collections.abc import Sequence
 import commands
 from commands import Status
 from crapi.crapi import CRAPI
+from exceptions import SecretError, SheetError
 from spreadsheet.spreadsheet import Sheet
 
 
@@ -56,6 +57,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_update_donation.add_argument("date", nargs="?", default=None, help="Date in YYYYMMDD format")
     p_update_donation.set_defaults(func=commands.update_donation)
 
+    p_secret = subparsers.add_parser("secret", help="Manage secrets in the macOS Keychain")
+    secret_subs = p_secret.add_subparsers(dest="secret_cmd", required=True)
+
+    secret_subs.add_parser("status", help="Show which secrets are saved").set_defaults(
+        func=commands.secret_status
+    )
+    p_secret_set = secret_subs.add_parser("set", help="Save a secret")
+    secret_set_subs = p_secret_set.add_subparsers(dest="secret_name", required=True)
+
+    p_google_key = secret_set_subs.add_parser(
+        "google-key", help="Save the key of the Google service account"
+    )
+    p_google_key.add_argument("file", help="JSON key file from the Google Cloud console")
+    p_google_key.set_defaults(func=commands.secret_set_google_key)
+
+    p_cr_token = secret_set_subs.add_parser(
+        "cr-token", help="Save the CR API token (from a hidden prompt or a pipe)"
+    )
+    p_cr_token.add_argument("extra", nargs="*", help=argparse.SUPPRESS)
+    p_cr_token.set_defaults(func=commands.secret_set_cr_token)
+
     return parser
 
 
@@ -77,6 +99,9 @@ def repl(parser: argparse.ArgumentParser, cr: CRAPI, sheet: Sheet) -> None:
             status = run_once(parser, tokens, cr, sheet)
         except SystemExit:
             continue
+        except (SecretError, SheetError) as err:
+            _print_error(err)
+            continue
         if status == Status.QUIT:
             break
 
@@ -84,21 +109,28 @@ def repl(parser: argparse.ArgumentParser, cr: CRAPI, sheet: Sheet) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
-    sheet = Sheet()
-    cr = CRAPI()
     parser = build_parser()
 
-    if not argv:
-        print("CR Clan Statistics Managing System")
-        repl(parser, cr, sheet)
-        return 0
-
     try:
-        status = run_once(parser, argv, cr, sheet)
+        if not argv:
+            print("CR Clan Statistics Managing System")
+            repl(parser, CRAPI(), Sheet())
+            return 0
+
+        ns = parser.parse_args(argv)
+        cr, sheet = (None, None) if ns.cmd == "secret" else (CRAPI(), Sheet())
+        status = ns.func(ns, cr, sheet)
     except SystemExit as exc:
         code = exc.code
         return code if isinstance(code, int) else 1
+    except (SecretError, SheetError) as err:
+        _print_error(err)
+        return 1
     return 0 if status == Status.OK else 1
+
+
+def _print_error(err: Exception) -> None:
+    print(f"Error: {err}", file=sys.stderr)
 
 
 if __name__ == "__main__":
