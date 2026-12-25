@@ -8,6 +8,7 @@ import cli
 
 GOOGLE_KEY = ("cr-clan-manager", "google-key")
 CR_TOKEN = ("cr-clan-manager", "cr-token")
+TOKEN = "eyJh.eyJi.sig"
 
 
 @pytest.fixture(autouse=True)
@@ -63,24 +64,24 @@ def test_set_google_key_asks_the_user_to_delete_the_file_but_keeps_it(key_file, 
 
 
 def test_set_cr_token_reads_a_pipe_without_echoing_it(keychain, monkeypatch, capsys):
-    pipe(monkeypatch, "abc.def.ghi\n")
+    pipe(monkeypatch, f"{TOKEN}\n")
     assert cli.main(["secret", "set", "cr-token"]) == 0
-    assert keychain == {CR_TOKEN: "abc.def.ghi"}
-    assert "abc.def.ghi" not in "".join(capsys.readouterr())
+    assert keychain == {CR_TOKEN: TOKEN}
+    assert TOKEN not in "".join(capsys.readouterr())
 
 
 def test_set_cr_token_uses_a_hidden_prompt_on_a_terminal(keychain, monkeypatch):
     pipe(monkeypatch, "visible", tty=True)
-    monkeypatch.setattr("getpass.getpass", lambda *_: "hidden")
+    monkeypatch.setattr("getpass.getpass", lambda *_: TOKEN)
     assert cli.main(["secret", "set", "cr-token"]) == 0
-    assert keychain == {CR_TOKEN: "hidden"}
+    assert keychain == {CR_TOKEN: TOKEN}
 
 
 def test_cr_token_on_the_command_line_is_refused_without_echoing_it(keychain, capsys):
-    assert cli.main(["secret", "set", "cr-token", "abc.def.ghi"]) == 1
+    assert cli.main(["secret", "set", "cr-token", TOKEN]) == 1
     captured = capsys.readouterr()
     assert captured.err.startswith("Error: Do not put the token on the command line")
-    assert "abc.def.ghi" not in captured.out + captured.err
+    assert TOKEN not in captured.out + captured.err
     assert keychain == {}
 
 
@@ -134,13 +135,13 @@ def test_status_describes_saved_secrets_without_printing_them(
     keychain, google_key, key_file, capsys
 ):
     cli.main(["secret", "set", "google-key", str(key_file)])
-    keychain[CR_TOKEN] = "abc.def.ghi"
+    keychain[CR_TOKEN] = TOKEN
     capsys.readouterr()
     cli.main(["secret", "status"])
     out = capsys.readouterr().out
     assert "bot@proj.iam.gserviceaccount.com" in out
     assert "missing" not in out
-    assert "abc.def.ghi" not in out
+    assert TOKEN not in out
     assert google_key["private_key"].splitlines()[1] not in out
 
 

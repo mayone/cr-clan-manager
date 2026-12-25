@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from enum import Enum
 from typing import NamedTuple
 
@@ -11,6 +12,7 @@ from keyring.errors import KeyringError
 from exceptions import SecretError
 
 SERVICE = "cr-clan-manager"
+JWT_PATTERN = re.compile(r"eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+", re.ASCII)
 
 
 class Secret(Enum):
@@ -34,16 +36,17 @@ def save_google_key(raw: bytes) -> GoogleKeyInfo:
     try:
         key = json.loads(raw)
         service_account.Credentials.from_service_account_info(key)
-    except (ValueError, TypeError, AttributeError):
+        info = _describe(key)
+    except Exception:
         raise SecretError("Not a service account key") from None
     _save(Secret.GOOGLE_KEY, json.dumps(key))
-    return _describe(key)
+    return info
 
 
 def save_cr_token(raw: str) -> None:
     token = raw.strip()
-    if not token or any(ch.isspace() for ch in token):
-        raise SecretError("The CR API token is empty or contains spaces")
+    if not JWT_PATTERN.fullmatch(token):
+        raise SecretError("Not a CR API token. Copy the whole token from developer.clashroyale.com")
     _save(Secret.CR_TOKEN, token)
 
 
